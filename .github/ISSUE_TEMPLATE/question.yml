@@ -1,0 +1,62 @@
+name: 💬 Share an interview question
+description: You were asked something that is not in this repo.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: You do not need to know the answer. Please leave out company names and anything covered by an NDA.
+  - type: textarea
+    id: question
+    attributes:
+      label: The question
+    validations:
+      required: true
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - JavaScript
+        - TypeScript
+        - React
+        - Next.js
+        - React Native
+        - HTML, CSS & Browser
+        - Node.js
+        - NestJS
+        - Backend
+        - API Design
+        - Databases
+        - PostgreSQL
+        - System Design
+        - Microservices
+        - AWS
+        - DevOps
+        - Web Security
+        - Testing
+        - AI Engineering
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Level of the interview
+      options:
+        - 🟢 Junior
+        - 🟡 Middle
+        - 🔴 Senior
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: followups
+    attributes:
+      label: What did they ask next?
+      description: Optional. Follow-up questions are the most useful part.
+  - type: checkboxes
+    id: answer
+    attributes:
+      label: Would you like to write the answer?
+      options:
+        - label: Yes, I would like to open a pull request.

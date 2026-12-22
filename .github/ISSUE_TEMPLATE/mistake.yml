@@ -1,0 +1,53 @@
+name: 🐛 Report a mistake
+description: An answer is wrong, incomplete or outdated.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you. Accepted reports are credited in the Hall of fame in the README.
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Topic
+      options:
+        - JavaScript
+        - TypeScript
+        - React
+        - Next.js
+        - React Native
+        - HTML, CSS & Browser
+        - Node.js
+        - NestJS
+        - Backend
+        - API Design
+        - Databases
+        - PostgreSQL
+        - System Design
+        - Microservices
+        - AWS
+        - DevOps
+        - Web Security
+        - Testing
+        - AI Engineering
+    validations:
+      required: true
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: The question number or a link to it.
+      placeholder: "3. What is the difference between var, let and const?"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong?
+      description: Quote the sentence or code if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What is correct?
+      description: Optional. A code sample or a link to the documentation or specification helps a lot.

@@ -1,7 +1,7 @@
 {
   "name": "fullstack-interview-questions",
   "version": "1.0.0",
-  "description": "800+ fullstack interview questions and answers with code and diagrams: JavaScript, TypeScript, React, Next.js, Node.js, NestJS, PostgreSQL, System Design, AWS, DevOps",
+  "description": "850+ fullstack interview questions and answers with code and diagrams: JavaScript, TypeScript, React, Next.js, Node.js, NestJS, PostgreSQL, System Design, AWS, DevOps, AI Engineering",
   "keywords": [
     "interview-questions",
     "interview-preparation",
@@ -20,7 +20,11 @@
     "aws",
     "devops",
     "microservices",
-    "web-security"
+    "web-security",
+    "ai-engineering",
+    "coding-agents",
+    "claude-code",
+    "codex"
   ],
   "homepage": "https://github.com/ivankupach/fullstack-interview-questions#readme",
   "bugs": {
@@ -35,7 +39,8 @@
   "private": true,
   "scripts": {
     "diagrams": "node scripts/render-diagrams.mjs",
-    "readme": "node scripts/build-readme-table.mjs"
+    "readme": "node scripts/build-readme-table.mjs",
+    "banner": "node scripts/render-banner.mjs"
   },
   "devDependencies": {
     "@mermaid-js/mermaid-cli": "^12.0.0"

@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Source of banner-dark.png and banner-light.png. After a change: npm run banner -->
+<html data-theme="dark">
+<meta charset="utf-8">
+<style>
+  :root { --bg: #0d1117; --glow1: #14325c; --glow2: #14361f; --ink: #e6edf3; --muted: #9da7b3; --card: #161b22; --line: #30363d; --a: #58a6ff; --b: #3fb950; --code: #0d1117; --quote: #1f6feb; }
+  [data-theme="light"] { --bg: #f6f8fa; --glow1: #d3e5ff; --glow2: #d5f2dc; --ink: #1f2328; --muted: #59636e; --card: #ffffff; --line: #d1d9e0; --a: #0969da; --b: #1a7f37; --code: #f6f8fa; --quote: #0969da; }
+  * { box-sizing: border-box; margin: 0; }
+  main { width: 1280px; height: 400px; font-family: Inter, "Noto Sans", "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink);
+    background: radial-gradient(520px 380px at 88% 8%, var(--glow1), transparent), radial-gradient(560px 360px at 6% 100%, var(--glow2), transparent), var(--bg);
+    display: grid; grid-template-columns: 1fr 500px; gap: 40px; align-items: center; padding: 0 56px; border-radius: 16px; overflow: hidden; }
+  h1 { font-size: 58px; line-height: 1.1; white-space: nowrap; letter-spacing: -1.5px; font-weight: 800; }
+  h1 span { background: linear-gradient(90deg, var(--a), var(--b)); -webkit-background-clip: text; color: transparent; }
+  .sub { margin-top: 22px; font-size: 24px; line-height: 1.4; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px 26px; box-shadow: 0 18px 50px rgb(0 0 0 / .18); }
+  .tags { font: 600 15px "JetBrains Mono", "Noto Sans Mono", monospace; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #d4a72c; }
+  .q { font-size: 23px; font-weight: 700; margin: 12px 0 10px; line-height: 1.3; }
+  .a { font-size: 17px; line-height: 1.5; color: var(--muted); }
+  pre { font: 14.5px/1.55 "JetBrains Mono", "Noto Sans Mono", monospace; font-variant-ligatures: none; background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 11px 14px; margin: 14px 0; }
+  pre i { color: var(--b); font-style: normal; }
+  .f { border-left: 4px solid var(--quote); padding-left: 14px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+  .f b { color: var(--ink); }
+</style>
+<body>
+<main>
+  <div>
+    <h1>Fullstack<br>Interview<br><span>Questions &amp; Answers</span></h1>
+    <p class="sub">Short answer first. Then code, diagrams<br>and the follow-up they will ask next.</p>
+  </div>
+  <div class="card">
+    <div class="tags"><span class="dot"></span>Middle &nbsp;#runtime #async</div>
+    <div class="q">In what order does this log?</div>
+    <pre>setTimeout(() =&gt; console.log('B'));
+Promise.resolve().then(() =&gt; console.log('A'));
+<i>// A, B</i></pre>
+    <div class="a">Microtasks run before the next macrotask.</div>
+    <div class="f" style="margin-top:14px"><b>Follow-up:</b> What can starve the event loop?</div>
+  </div>
+</main>
+</body>
+</html>
