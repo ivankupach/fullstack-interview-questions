@@ -84,6 +84,10 @@ Core JavaScript for fullstack interviews: the language itself (types, scope, `th
 47. [Predict the output: classic gotchas](#47-predict-the-output-classic-gotchas)
 48. [How does error handling work (`try`/`catch`/`finally`, custom errors, `cause`)?](#48-how-does-error-handling-work-trycatchfinally-custom-errors-cause)
 
+**Modern ECMAScript**
+
+49. [What is new in ES2025 and ES2026, and what is coming next?](#49-what-is-new-in-es2025-and-es2026-and-what-is-coming-next)
+
 ---
 
 ## Types, Coercion & Basics
@@ -118,6 +122,8 @@ Object.prototype.toString.call(new Date()); // "[object Date]"
 Number.isNaN(NaN);                       // true (global isNaN("abc") is also true: it coerces)
 ```
 
+One web-only oddity: `typeof document.all` is `"undefined"` although it is an object (see Q4).
+
 Primitives have wrapper objects (`String`, `Number`) that the engine creates temporarily when you access a property (`"abc".length`). Never use `new String()` explicitly: `typeof new String("a")` is `"object"`.
 
 [↑ Back to top](#table-of-contents)
@@ -141,7 +147,7 @@ Primitives have wrapper objects (`String`, `Number`) that the engine creates tem
 | `[1,2] == "1,2"` | `true` | array becomes its `toString()` |
 | `{} == "[object Object]"` | `true` | object becomes string |
 
-Simplified `==` rules: same type behaves like `===`; `null`/`undefined` equal only each other; boolean becomes number; string vs number converts the string to number; object vs primitive calls `ToPrimitive` (`valueOf`/`toString`).
+Simplified `==` rules: same type behaves like `===`; `null`/`undefined` equal only each other (and the legacy `document.all`, see Q4); boolean becomes number; string vs number converts the string to number; object vs primitive calls `ToPrimitive` (`valueOf`/`toString`).
 
 `+` is the other classic: if either operand is a string (after `ToPrimitive`), it concatenates.
 
@@ -152,13 +158,14 @@ Simplified `==` rules: same type behaves like `===`; `null`/`undefined` equal on
 true + 1;   // 2
 ```
 
-Three kinds of "equal" exist in the language:
+The specification defines **four** equality algorithms. Only `==` converts types; the other three differ only in how they treat `NaN` and signed zero:
 
-| | `NaN` vs `NaN` | `+0` vs `-0` |
-|---|---|---|
-| `===` | false | true |
-| `Object.is` | true | false |
-| `SameValueZero` (used by `includes`, `Map`, `Set`) | true | true |
+| Algorithm | Used by | Converts types | `NaN` vs `NaN` | `+0` vs `-0` |
+|---|---|---|---|---|
+| IsLooselyEqual | `==` | yes | false | true |
+| IsStrictlyEqual | `===`, `switch`, `indexOf` | no | false | true |
+| SameValue | `Object.is` | no | true | false |
+| SameValueZero | `includes`, `Map`, `Set` | no | true | true |
 
 > **Follow-up:** Why does `[NaN].indexOf(NaN)` return `-1` but `[NaN].includes(NaN)` return `true`? `indexOf` uses `===`; `includes` uses SameValueZero.
 
@@ -168,15 +175,16 @@ Three kinds of "equal" exist in the language:
 
 `🟢 Junior` · `#scope` `#hoisting`
 
-`var` is function-scoped and initialised to `undefined` when hoisted. `let` and `const` are block-scoped and hoisted but **uninitialised** until their declaration runs; touching them earlier throws a `ReferenceError` (the *temporal dead zone*, TDZ). `const` additionally forbids reassignment of the binding.
+`var` is scoped to the nearest function (or to the module or script when it is outside any function) and is initialised to `undefined` when hoisted. `let` and `const` are block-scoped and hoisted but **uninitialised** until their declaration runs; touching them earlier throws a `ReferenceError` (the *temporal dead zone*, TDZ). `const` additionally forbids reassignment of the binding.
 
 | | `var` | `let` | `const` |
 |---|---|---|---|
-| Scope | function | block | block |
+| Scope | function, module or script | block | block |
 | Hoisted | yes, initialised to `undefined` | yes, but in TDZ | yes, but in TDZ |
 | Reassign | yes | yes | no |
 | Redeclare in same scope | yes | no | no |
-| Becomes `globalThis` property (top-level script) | yes | no | no |
+| Creates a `globalThis` property at the top level of a **classic script** | yes | no | no |
+| Creates a `globalThis` property at the top level of a **module** | no | no | no |
 
 ```js
 console.log(a); // undefined  (var hoisted)
@@ -194,6 +202,16 @@ var sayBye = function () {};
 
 "Hoisting" is not code moving up: during the creation phase of an execution context the engine registers declarations in the scope; the difference is only in how they are initialised. `typeof` on a TDZ variable also throws, so `typeof` is no longer always safe.
 
+Top level is not always global. In a classic `<script>`, `var x` and `function f() {}` become properties of `globalThis`, while `let`, `const` and `class` are global but are not properties. An ES module (`<script type="module">`, `.mjs`) and a CommonJS file each have their own scope, so a top-level `var` there stays inside the file:
+
+```html
+<script>var a = 1; let b = 2;</script>
+<script type="module">var c = 3;</script>
+<script type="module">
+  console.log(globalThis.a, globalThis.b, globalThis.c); // 1 undefined undefined
+</script>
+```
+
 Practical rule: `const` by default, `let` when you must reassign, never `var`.
 
 ![Scope chain](./diagrams/scope-chain.png)
@@ -206,7 +224,7 @@ Practical rule: `const` by default, `let` when you must reassign, never `var`.
 
 `🟢 Junior` · `#types` `#fundamentals`
 
-`undefined` means "no value has been assigned" (the engine's default); `null` means "intentionally empty" (set by a developer). Exactly eight values are **falsy**: `false`, `0`, `-0`, `0n`, `""`, `null`, `undefined`, `NaN`. Everything else is truthy, including `"0"`, `"false"`, `[]` and `{}`.
+`undefined` means "no value has been assigned" (the engine's default); `null` means "intentionally empty" (set by a developer). Eight values are **falsy**: `false`, `0`, `-0`, `0n`, `""`, `null`, `undefined`, `NaN`. Everything else is truthy, including `"0"`, `"false"`, `[]` and `{}`, with one legacy exception in browsers: `document.all`.
 
 ```js
 let x;                 // undefined
@@ -225,6 +243,16 @@ Gotcha: `||` treats every falsy value as "missing", which breaks legitimate `0` 
 ```js
 const port = config.port || 3000; // port 0 becomes 3000 (bug)
 const port2 = config.port ?? 3000; // port 0 stays 0
+```
+
+**The one falsy object.** Old sites used `if (document.all)` to detect Internet Explorer, so the specification gives this object a special internal slot, `[[IsHTMLDDA]]`, that makes it pretend to be `undefined`. No other object has it and your code can't create one. It is trivia, but it explains why "all objects are truthy" is not strictly true:
+
+```js
+Boolean(document.all);        // false
+typeof document.all;          // "undefined"
+document.all == null;         // true
+document.all === undefined;   // false: it is still an object
+document.all ?? "fallback";   // document.all: `??` checks for real null/undefined
 ```
 
 [↑ Back to top](#table-of-contents)
@@ -834,29 +862,57 @@ Real `instanceof` first checks `Constructor[Symbol.hasInstance]`, which classes 
 
 `🔴 Senior` · `#classes` `#design` `#trade-offs`
 
-Prefer **composition** ("has-a", assembling behaviour from small functions/objects) over deep inheritance ("is-a"). Inheritance couples subclasses to parent internals (the *fragile base class* problem), forces a single taxonomy, and makes behaviour hard to trace across a chain.
+Prefer **composition** ("has-a": an object holds other objects and delegates work to them) over deep inheritance ("is-a"). Inheritance couples subclasses to parent internals (the *fragile base class* problem), forces a single taxonomy, and makes behaviour hard to trace across a chain.
 
 ```js
 // Inheritance: a Robot that can't eat is forced into Animal's shape
 class Animal { eat() {} sleep() {} }
 class Robot extends Animal { /* inherits eat/sleep it doesn't want */ }
 
-// Composition: pick capabilities
+// Composition: the duck HAS a way to move and delegates to it
+const legs = { move: (name) => `${name} walks` };
+const fins = { move: (name) => `${name} swims` };
+
+class Duck {
+  #name;
+  #movement;
+  constructor(name, movement) { this.#name = name; this.#movement = movement; }
+  setMovement(movement) { this.#movement = movement; } // swap the part at runtime
+  move() { return this.#movement.move(this.#name); }   // delegate, don't inherit
+}
+
+const don = new Duck("Don", legs);
+don.move();            // "Don walks"
+don.setMovement(fins);
+don.move();            // "Don swims"
+```
+
+The everyday version is dependency injection: an `OrderService` receives a repository and a mailer in its constructor, calls them through a small interface, and a test passes fakes instead.
+
+**Mixins are not composition.** A mixin puts the methods *into* the object or its prototype chain, so the object still "is" all of those things. That makes it a form of (multiple) inheritance, with similar problems:
+
+```js
+// Object mixin: methods are copied onto the target
 const canWalk = (s) => ({ walk: () => `${s.name} walks` });
 const canSwim = (s) => ({ swim: () => `${s.name} swims` });
+const state = { name: "Don" };
+const duck = Object.assign(state, canWalk(state), canSwim(state));
+duck.swim(); // "Don swims"
 
-function createDuck(name) {
-  const state = { name };
-  return Object.assign(state, canWalk(state), canSwim(state));
-}
-createDuck("Don").swim(); // "Don swims"
-
-// Mixins for classes: a function returning a subclass
+// Class mixin: a function that returns a subclass, so one more link in the prototype chain
 const Serializable = (Base) => class extends Base {
   toJSON() { return { ...this }; }
 };
 class User extends Serializable(Object) {}
 ```
+
+| | Inheritance | Mixin | Composition |
+|---|---|---|---|
+| Relationship | is-a | is-a, from several sources | has-a |
+| Where the behaviour lives | prototype chain | copied onto the object, or an extra link in the chain | in a separate object |
+| Same method name twice | subclass overrides the parent | the last mixin silently wins | no clash: each part has its own object |
+| Change it at runtime | no | awkward | replace the part |
+| Public surface | everything the parent exposes | everything every mixin exposes | only what you forward |
 
 Real-world problems with inheritance:
 
@@ -865,7 +921,9 @@ Real-world problems with inheritance:
 - **Hard to test and reuse:** you can't reuse one method without taking the whole hierarchy.
 - Built-in subclassing (`extends Array`, `extends Error`) works in modern engines but interacts with `Symbol.species`; methods like `map` return instances of the subclass, which may surprise you.
 
-Rule of thumb: inheritance for a genuine, stable "is-a" with one or two levels; composition, dependency injection, or mixins for everything else. React made the same call: hooks and component composition replaced class inheritance.
+Rule of thumb: inheritance for a genuine, stable "is-a" with one or two levels; composition and dependency injection for almost everything else; mixins only for small, stateless helpers whose names cannot clash. React followed the same path: it has always recommended composing components over inheriting from them, dropped the mixins of `createClass` because of name clashes and hidden dependencies, and now shares stateful logic through hooks.
+
+> **Follow-up:** Is `Object.assign(target, a, b)` composition? No. It copies the current properties of `a` and `b` (running their getters), keeps no link to them, and the last one wins on a name clash. The result has the methods; it does not hold the parts.
 
 [↑ Back to top](#table-of-contents)
 
@@ -1198,8 +1256,13 @@ class MyPromise {
   #handlers = [];
 
   constructor(executor) {
-    const resolve = (v) => this.#settle("fulfilled", v);
-    const reject = (r) => this.#settle("rejected", r);
+    let done = false;                            // only the first resolve/reject call counts,
+    const once = (state) => (x) => {             // even if it was given a still-pending promise
+      if (done) return;
+      done = true;
+      this.#settle(state, x);
+    };
+    const resolve = once("fulfilled"), reject = once("rejected");
     try { executor(resolve, reject); } catch (e) { reject(e); }
   }
 
@@ -1262,6 +1325,8 @@ new MyPromise((res) => setTimeout(() => res(1), 10))
 
 This is simplified (the Promises/A+ spec has more edge cases, e.g. `then` getters accessed once, and rejecting with a thenable does not unwrap it), but it demonstrates the essentials: state machine, deferred callbacks, async scheduling, chaining by returning a new promise, and flattening.
 
+> **Follow-up:** What is the difference between *resolved* and *settled*? After `resolve(pendingPromise)` the outer promise is **resolved** (locked in to follow the inner one, so later `resolve`/`reject` calls are ignored) but still **pending**, not settled. Checking only `state !== "pending"` misses this, which is why the constructor above has a separate `done` flag.
+
 [↑ Back to top](#table-of-contents)
 
 ### 32. What are iterators and generators?
@@ -1300,6 +1365,8 @@ c.next(30);      // { value: "Ann is 30", done: true }
 // Delegation and cleanup
 function* all() { yield* [1, 2]; yield* "ab"; }  // [1, 2, "a", "b"]
 ```
+
+You rarely need your own `take` today: ES2025 added lazy **iterator helpers** to every built-in iterator and generator, so `idGen().filter((n) => n % 2).take(3).toArray()` gives `[1, 3, 5]` without building intermediate arrays.
 
 Details: `return()` and `throw()` on a generator let consumers stop early (`break` in `for...of` calls `return()`, so `finally` blocks in the generator run: good for closing resources). Generators are single-use; once `done`, they stay done. Historical note: generators + a runner (`co`) were the basis for `async`/`await`.
 
@@ -1366,7 +1433,9 @@ function debounce(fn, wait, { leading = false } = {}) {
 
   debounced.cancel = () => { clearTimeout(timer); timer = null; };
   debounced.flush = () => {                // run the pending call immediately
-    if (timer) { clearTimeout(timer); timer = null; fn.apply(lastThis, lastArgs); }
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    if (!leading) fn.apply(lastThis, lastArgs); // with `leading`, it has already run
   };
   return debounced;
 }
@@ -1467,10 +1536,14 @@ for (const [k, v] of m) { /* ... */ }
 const unique = [...new Set([1, 2, 2, 3, 3])]; // [1, 2, 3]
 new Set([NaN, NaN]).size;                      // 1 (SameValueZero)
 
-// Set operations
+// Set operations are built in since ES2025
 const a = new Set([1, 2, 3]), b = new Set([2, 3, 4]);
-const intersection = new Set([...a].filter((x) => b.has(x)));  // {2, 3}
-const union = new Set([...a, ...b]);                            // {1, 2, 3, 4}
+a.intersection(b);          // Set {2, 3}
+a.union(b);                 // Set {1, 2, 3, 4}
+a.difference(b);            // Set {1}
+a.symmetricDifference(b);   // Set {1, 4}
+a.isSubsetOf(b);            // false
+// Older runtimes: new Set([...a].filter((x) => b.has(x)))
 ```
 
 `Set.has` / `Map.get` are O(1) on average versus O(n) for `array.includes`/`find`: convert to a `Set`/`Map` for repeated lookups (e.g. indexing a list by id before joining two lists turns O(n*m) into O(n+m)). Object keys are compared by reference: `new Set([{}, {}]).size` is `2`.
@@ -1574,7 +1647,7 @@ ES Modules (`import`/`export`) are the language standard: statically analysable,
 | Tree-shaking | yes (static structure) | hard/limited |
 | Top-level `await` | yes | no |
 | `this` at top level | `undefined` | `module.exports` |
-| `__dirname`, `require` | not available (use `import.meta.url`) | available |
+| `__dirname`, `require` | not available: use `import.meta.dirname` / `import.meta.filename` in Node, `import.meta.url` everywhere | available |
 | Strict mode | always | opt-in |
 | Conditional/dynamic load | `import()` (returns a promise) | `require()` anywhere |
 | Browser support | native `<script type="module">` | needs bundler |
@@ -1741,7 +1814,7 @@ Trade-offs and gotchas:
 - **Performance:** every access goes through a trap; avoid proxies on hot paths and giant arrays.
 - **Identity:** `proxy !== target`; keep a `WeakMap` to avoid creating multiple proxies for the same object, and be careful with `Set`/`Map`/`Date` and objects with **internal slots or `#private` fields**: methods called with `this` = proxy throw `TypeError`. Bind methods to the target in `get`.
 - **Invariants:** a trap cannot lie about non-configurable, non-writable properties (the engine throws).
-- **Cannot be polyfilled** faithfully, and `JSON.stringify`, `structuredClone` throws a `DataCloneError` when given a proxy, and devtools show the proxy, not the target.
+- **Tooling:** a Proxy cannot be polyfilled faithfully. `structuredClone` and `postMessage` throw a `DataCloneError` for a proxy, while `JSON.stringify` works but goes through the traps. Devtools show the proxy, not the target.
 - Revocable proxies (`Proxy.revocable`) support access-control patterns.
 
 [↑ Back to top](#table-of-contents)
@@ -1815,11 +1888,15 @@ The browser's main thread runs JavaScript, style, layout, and paint, so any task
 
 ```js
 // 1. Chunk work and yield so input/rendering can run between chunks
+const yieldToMain = () =>
+  globalThis.scheduler?.yield?.()                 // continues ahead of other queued tasks
+  ?? new Promise((r) => setTimeout(r, 0));        // fallback: a plain macrotask
+
 async function processAll(items) {
   const CHUNK = 500;
   for (let i = 0; i < items.length; i += CHUNK) {
     items.slice(i, i + CHUNK).forEach(processItem);
-    await new Promise((r) => setTimeout(r, 0));   // yield to the event loop (a macrotask)
+    await yieldToMain();
   }
 }
 // Note: `await Promise.resolve()` does NOT help: microtasks don't let the browser render.
@@ -1847,7 +1924,7 @@ els.forEach((el, i) => { el.style.height = heights[i] + 10 + "px"; }); // all wr
 | Web Worker | CPU-bound work (parsing, hashing, image processing); no DOM access; data is copied or transferred |
 | `requestAnimationFrame` | visual updates synced to the next frame |
 | `requestIdleCallback` | low-priority background work (not available in all browsers; provide a `setTimeout` fallback) |
-| Chunking + yielding | work that must touch the DOM or can't move off-thread |
+| Chunking + yielding (`scheduler.yield()`, or `setTimeout` where it is missing) | work that must touch the DOM or can't move off-thread |
 | `debounce`/`throttle` (Q34) | taming high-frequency events |
 | Virtualisation | rendering only visible rows of huge lists |
 | Defer/lazy-load | code splitting, `defer`/`async` scripts, `import()` |
@@ -1869,7 +1946,7 @@ Pick by lifetime, size, and whether the server needs the value. Cookies are sent
 | Sent to server | yes, automatically | no | no | no |
 | API | string (`document.cookie`) / `Set-Cookie` header | sync key-value strings | sync key-value strings | async, transactional, structured data and Blobs |
 | Shared across tabs | yes | yes | no (per tab) | yes |
-| Accessible in Web Workers | no | no | no | yes |
+| Accessible in workers | `document.cookie`: no; Cookie Store API: in service workers | no | no | yes |
 | Readable by JavaScript | unless `HttpOnly` | yes | yes | yes |
 
 ```js
@@ -1986,5 +2063,60 @@ Gotchas:
 - `catch` without binding is allowed: `catch { ... }`.
 - Catch narrowly and handle or rethrow; empty `catch` blocks hide bugs. Report with context (what operation, which IDs), not just `console.log(err)`.
 - Browser global handlers: `window.onerror` (sync errors) and `unhandledrejection` (promises).
+
+[↑ Back to top](#table-of-contents)
+
+## Modern ECMAScript
+
+### 49. What is new in ES2025 and ES2026, and what is coming next?
+
+`🟡 Middle` · `#ecmascript` `#modern-js`
+
+ECMAScript ships one edition every June with whatever proposals reached stage 4 in time. ES2025 brought **iterator helpers, Set methods, `Promise.try`, `RegExp.escape` and JSON modules**. ES2026 brought **`Map.getOrInsert`, `Array.fromAsync`, `Error.isError`, `Math.sumPrecise` and Base64 for `Uint8Array`**. **Temporal** and **`using`** are finished too and are expected in ES2027.
+
+| Edition | Feature | What it replaces |
+|---|---|---|
+| ES2025 | Iterator helpers: `iter.map().filter().take(5).toArray()` | copying into an array first, or a lazy-sequence library |
+| ES2025 | `Set` methods: `union`, `intersection`, `difference`, `isSubsetOf`... | `new Set([...a].filter(...))` |
+| ES2025 | `Promise.try(fn)` | `new Promise((r) => r(fn()))` to catch sync throws too |
+| ES2025 | `RegExp.escape(text)` | hand-written escaping of user input |
+| ES2025 | JSON modules: `import cfg from "./cfg.json" with { type: "json" }` | `fs.readFile` + `JSON.parse`, or bundler-only imports |
+| ES2025 | `Float16Array`, regex modifiers `(?i:...)`, duplicate named groups | manual workarounds |
+| ES2026 | `map.getOrInsert(key, value)`, `getOrInsertComputed(key, fn)` | `if (!map.has(k)) map.set(k, ...)` |
+| ES2026 | `Array.fromAsync(asyncIterable)` | a `for await` loop with `push` |
+| ES2026 | `Error.isError(x)` | `x instanceof Error`, which fails across realms |
+| ES2026 | `Math.sumPrecise(numbers)`, `Iterator.concat(a, b)` | hand-written loops |
+| ES2026 | `Uint8Array.fromBase64()`, `bytes.toBase64()`, `toHex()` | `atob`/`btoa` tricks, `Buffer` in Node |
+| ES2026 | `JSON.parse` revivers get the source text, `JSON.rawJSON()` | losing digits of big integers |
+| Expected in ES2027 | `Temporal` | `Date` and most date libraries |
+| Expected in ES2027 | `using` / `await using` with `Symbol.dispose` | `try`/`finally` cleanup |
+
+```js
+// Iterator helpers are lazy: only 3 items are ever produced
+function* ids() { let i = 1; while (true) yield i++; }
+ids().filter((n) => n % 2).map((n) => n * 10).take(3).toArray(); // [10, 30, 50]
+
+// Promise.try: a sync throw and an async rejection end in the same .catch
+Promise.try(() => JSON.parse("{bad")).catch((e) => e.name);      // "SyntaxError"
+
+// RegExp.escape: user input can no longer change the pattern
+new RegExp(RegExp.escape("a.b")).test("axb");                    // false
+
+// JSON source access: keep a 64-bit id exact
+JSON.parse('{"id":9007199254740993}', (key, value, { source }) =>
+  key === "id" ? BigInt(source) : value);                        // { id: 9007199254740993n }
+```
+
+```js
+// `using` calls [Symbol.dispose]() when the block ends, also after a throw
+{
+  using file = openTempFile();   // has a [Symbol.dispose]() method
+  file.write("data");
+}                                // disposed here
+```
+
+"In the standard" is not the same as "in my runtime". Check three things before you use a feature: the browsers you support ([Baseline](https://web.dev/baseline) or caniuse), your Node version ([node.green](https://node.green)), and whether your compiler only transforms **syntax**. TypeScript can compile `using`, but it does not add missing **methods** such as `map.getOrInsert`; for those you need a polyfill (`core-js`).
+
+> **Follow-up:** How does a proposal become part of the language? TC39 moves it from stage 0 (idea) to 1 (problem accepted), 2 (draft design), 2.7 (design approved, tests being written), 3 (engines implement it) and 4 (two shipping implementations and passing tests). Stage 4 proposals go into the next yearly edition, so using something at stage 1 or 2 through a Babel plugin is a bet that its syntax will not change.
 
 [↑ Back to top](#table-of-contents)
