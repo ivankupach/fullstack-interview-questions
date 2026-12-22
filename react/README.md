@@ -1048,6 +1048,7 @@ Consequences to design for:
 - **A suspended transition keeps the old UI** on screen instead of showing the fallback (that is what `isPending` is for).
 - **Time slicing** is not a guarantee of speed; total CPU work is the same or higher, but responsiveness improves.
 - `Activity` (React 19.2) lets you hide parts of the UI while preserving state and deprioritizing their work.
+- `<ViewTransition>` ([stable in React 19.3](https://react.dev/blog/2026/09/09/react-19-3), DOM only) animates elements that enter, leave, move or are shared between two screens, using the browser's View Transitions API. It only animates updates marked as a Transition (`startTransition`, `useDeferredValue`, Suspense), so an urgent update such as typing never waits for an animation.
 
 ![Render phase can be interrupted](./diagrams/render-commit-phases.png)
 
@@ -1343,7 +1344,7 @@ Rules and gotchas:
 - `"use client"` marks a **boundary**: everything it imports becomes client code. Push it as far down the tree as possible.
 - A Client Component **cannot import a Server Component**, but it can receive one as `children` or a prop (composition).
 - Props crossing the boundary must be **serializable** (no functions, class instances; Server Functions are the exception).
-- Server Components cannot use state, effects, or context consumers; context providers must be client components.
+- Server Components cannot use state, effects, or read context. A provider that holds state must be a client component. Since React 19.3 a Server Component can render `<Context value={...}>` directly when the value is serializable.
 - Secrets leak if a client file imports server code; use `server-only` guards.
 - Trade-offs: less JS and no client waterfalls vs a more complex mental model, caching/revalidation concerns, and a framework dependency.
 

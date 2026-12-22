@@ -1,6 +1,6 @@
 # Next.js Interview Questions
 
-Questions and complete answers on Next.js (App Router), from fundamentals to caching internals and production concerns. Answers target **Next.js 16** (verified against the v16.2 docs); where behavior differs in 13/14/15 it is called out explicitly, because interviewers love to probe version differences.
+Questions and complete answers on Next.js (App Router), from fundamentals to caching internals and production concerns. Answers target **Next.js 16** (checked against 16.5, December 2026); where behavior differs in 13/14/15 it is called out explicitly, because interviewers love to probe version differences.
 
 **Level legend:** `🟢 Junior` · `🟡 Middle` · `🔴 Senior`
 
@@ -226,7 +226,8 @@ export function Nav() {
 
 - Static routes: the whole route is prefetched. Dynamic routes: the shared layout down to the first `loading.tsx` is prefetched.
 - `prefetch={false}` disables it (large lists of links); prefetching does not happen in `next dev`.
-- Next 16 reworked the routing/prefetch pipeline (layout deduplication and incremental prefetching) so shared layouts are downloaded once; the API you write is unchanged.
+- Next 16 reworked the routing/prefetch pipeline (layout deduplication and incremental prefetching) so shared layouts are downloaded once.
+- With Cache Components, **Partial Prefetching** (16.3+) prefetches a reusable loading shell for any route, without a `loading.tsx`. `prefetch={true}` adds the cached content of that page, and `prefetch="navigation"` (16.5+) also adds cached content that would otherwise wait for the click.
 - The client **Router Cache** stores visited/prefetched RSC payloads in memory for the session; `router.refresh()` drops it for the current route.
 
 > **Follow-up:** `router.push` vs `redirect`? `redirect()` runs on the server (in Server Components, actions, handlers) and throws a special error; `router.push` is client-only.
@@ -664,6 +665,8 @@ Things to know: time-based revalidation is per cache entry; the first visitor af
 `🔴 Senior` · `#cache-components` `#ppr` `#rendering`
 
 **Cache Components** (`cacheComponents: true` in `next.config.ts`, introduced as `dynamicIO`/experimental PPR in 15 and the stable model in 16) make Next.js **dynamic by default** and let you opt in to caching per page, component or function with `'use cache'`. It implements **Partial Prerendering** as the default behavior: at build time Next prerenders a **static shell** (static parts + cached parts) and leaves **holes** for request-time content wrapped in `<Suspense>`, which stream in at request time. The old `experimental.ppr` flag and `experimental_ppr` route export were removed.
+
+It is opt-in for existing apps, but it is where the framework is going: since [16.4](https://nextjs.org/blog/next-16-4) it is the recommended model, `create-next-app` turns it on for new projects, and it becomes the default in Next 17.
 
 ![Rendering strategy decision](./diagrams/rendering-strategy-decision.png)
 
@@ -1223,7 +1226,7 @@ Next code-splits per route automatically; Server Components add nothing to the b
 - Dynamic `import()` inside handlers for libraries used on interaction (`const { default: jsPDF } = await import('jspdf')`).
 - Import specific modules instead of barrels; Next optimizes common packages via `experimental.optimizePackageImports`.
 - Move formatting/markdown/syntax highlighting to Server Components so those libraries never ship.
-- `server-only` to prevent accidental bundling; inspect with `@next/bundle-analyzer` or the Turbopack bundle analyzer; check the "First Load JS" column in `next build`.
+- `server-only` to prevent accidental bundling; inspect with `@next/bundle-analyzer` (webpack) or `next build --analyze` (Turbopack). Next 16 removed the "First Load JS" column from the build output because it was inaccurate with Server Components, so set your budget from the analyzer report or from Lighthouse.
 - `ssr: false` is only allowed in Client Components, and removes the component from the server HTML (potential CLS and SEO loss).
 
 [↑ Back to top](#table-of-contents)
@@ -1285,13 +1288,14 @@ Trade-offs seniors mention: the Edge is not always faster end-to-end if your DB 
 
 `🟡 Middle` · `#turbopack` `#build`
 
-Turbopack is Next.js's Rust-based incremental bundler. **In Next 16 it is the default for both `next dev` and `next build`**; opt out with `next dev --webpack` / `next build --webpack`. It gives much faster dev startup and Fast Refresh and big build gains, and has an opt-in persistent file-system cache for dev (`experimental.turbopackFileSystemCacheForDev`).
+Turbopack is Next.js's Rust-based incremental bundler. **In Next 16 it is the default for both `next dev` and `next build`**; opt out with `next dev --webpack` / `next build --webpack`. It gives much faster dev startup and Fast Refresh and big build gains. Its file-system cache keeps compiled work between runs and is on by default, for `next dev` since 16.1 and for `next build` since 16.3, so **persist `.next/cache` between CI runs** to benefit from it.
 
 Things to know when migrating:
 - A custom `webpack` config in `next.config.js` is not used by Turbopack; build fails or warns, so port to `turbopack` config (loaders via `turbopack.rules`, aliases via `resolveAlias`) or run with `--webpack`.
 - Behavior differences: CSS Modules ordering follows JS import order, the Sass `~` prefix is unsupported, `sassOptions.functions` is webpack-only.
 - Other Next 16 build changes: Node.js >= 20.9 required (Node 18 dropped), `next lint` removed (run ESLint/Biome directly and drop the `eslint` option in config).
-- `ts`/`tsx` transpile via SWC; plugins like `@next/bundle-analyzer` have Turbopack-compatible equivalents.
+- `ts`/`tsx` transpile via SWC. `@next/bundle-analyzer` is a webpack plugin; with Turbopack use `next build --analyze` (16.5+) or `next analyze`.
+- `next build` can type-check with TypeScript 7 since 16.3: install `typescript@7` and it is picked up.
 
 [↑ Back to top](#table-of-contents)
 
@@ -1309,12 +1313,12 @@ export default { output: 'standalone' } satisfies NextConfig;
 
 ```dockerfile
 # Dockerfile
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -1322,7 +1326,7 @@ ARG NEXT_PUBLIC_API_BASE
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
 RUN npm run build
 
-FROM node:22-alpine AS run
+FROM node:26-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/.next/standalone ./
@@ -1430,13 +1434,13 @@ Debugging: read the error overlay; Next/React 19 show a **diff of server vs clie
 
 | Area | Next 14 | Next 15 | Next 16 |
 |---|---|---|---|
-| React | 18 | 19 | 19.2 (View Transitions, `useEffectEvent`) |
+| React | 18 | 19 | 19.2 (`useEffectEvent`, `Activity`), 19.3 since 16.4 (stable View Transitions) |
 | `params`, `searchParams`, `cookies()`, `headers()` | sync | **async** (sync access deprecated with warnings) | async only |
 | `fetch` default | cached | **uncached** | caching via `'use cache'` (Cache Components) |
 | `GET` Route Handlers | cached | **uncached** by default | follows page model |
 | Router Cache for pages | cached | not reused by default (`staleTimes` re-enables) | same as 15; routing/prefetch reworked (layout dedup, incremental prefetch) |
 | Middleware | `middleware.ts` | `middleware.ts` | **`proxy.ts`** (Node runtime); `middleware` deprecated |
-| PPR | n/a | experimental (`experimental.ppr`) | **`cacheComponents`**; `experimental.ppr` removed |
+| PPR | n/a | experimental (`experimental.ppr`) | **`cacheComponents`** (on for new apps since 16.4, default in 17); `experimental.ppr` removed |
 | `revalidateTag` | `(tag)` | `(tag)` | `(tag, profile)`; `updateTag` and `refresh` added |
 | Bundler | webpack default | Turbopack dev stable | **Turbopack default** for dev and build |
 | Parallel routes | optional `default.tsx` | optional | `default.tsx` **required** |

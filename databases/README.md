@@ -1868,14 +1868,14 @@ How each engine gets the space back:
 
 | Engine | Space reused automatically | Return space to the OS |
 |---|---|---|
-| PostgreSQL | After `VACUUM` / autovacuum marks it free | `VACUUM FULL` or `pg_repack` (rewrite), `TRUNCATE`, drop partition. Plain `VACUUM` only trims empty pages at the end of the file |
+| PostgreSQL | After `VACUUM` / autovacuum marks it free | `REPACK` (19+), `VACUUM FULL` or `pg_repack` (rewrite), `TRUNCATE`, drop partition. Plain `VACUUM` only trims empty pages at the end of the file |
 | MySQL InnoDB | Yes, purge thread frees delete-marked records | `OPTIMIZE TABLE` (rebuilds, needs `innodb_file_per_table`), `TRUNCATE`, drop partition |
 | SQL Server | Yes, within the data file | `ALTER INDEX ... REBUILD`, then `DBCC SHRINKFILE` (causes fragmentation; rarely recommended) |
 | SQLite | Free pages go on a freelist | `VACUUM` (rewrites the database file) or `auto_vacuum` |
 
 Indexes have the same problem: deleting rows leaves index pages half empty, and they only shrink with a `REINDEX` (PostgreSQL: `REINDEX CONCURRENTLY`).
 
-> **Follow-up:** You deleted 80% of a 500 GB table and the disk is still full. What do you do? Don't run `VACUUM FULL` on production: it takes an exclusive lock for the whole rewrite and temporarily needs space for a second copy. Use `pg_repack` (online rewrite with a brief lock) or copy the kept rows to a new table and swap names. Next time, partition by time so old data goes away with `DROP PARTITION`.
+> **Follow-up:** You deleted 80% of a 500 GB table and the disk is still full. What do you do? Don't run `VACUUM FULL` on production: it takes an exclusive lock for the whole rewrite and temporarily needs space for a second copy. Use `REPACK (CONCURRENTLY)` in PostgreSQL 19+, the `pg_repack` extension before that (both rewrite online with a brief lock), or copy the kept rows to a new table and swap names. Next time, partition by time so old data goes away with `DROP PARTITION`.
 
 [↑ Back to top](#table-of-contents)
 
@@ -1901,7 +1901,8 @@ The variants:
 | `VACUUM ANALYZE` | Same, plus refreshes planner statistics | Doesn't block reads or writes | Same |
 | `VACUUM FULL` | Rewrites the whole table and indexes into new compact files | **Exclusive lock**: blocks everything, needs extra disk for the copy | Yes |
 | Autovacuum | Runs `VACUUM`/`ANALYZE` per table when dead rows exceed a threshold (by default 50 rows + 20% of the table; PostgreSQL 18 also caps this at 100M rows via `autovacuum_vacuum_max_threshold`) | Same as `VACUUM`; yields to conflicting locks | Same as `VACUUM` |
-| `pg_repack` (extension) | Online alternative to `VACUUM FULL` | Brief lock only at the start and end | Yes |
+| `REPACK (CONCURRENTLY)` (PostgreSQL 19+) | Built-in online rewrite; the table needs a primary key or another replica identity index | Brief exclusive lock at the end | Yes |
+| `pg_repack` (extension) | The same idea for older versions | Brief lock only at the start and end | Yes |
 
 ```sql
 -- Manual vacuum with progress details

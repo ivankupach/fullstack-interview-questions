@@ -61,7 +61,7 @@ PostgreSQL-specific interview questions with complete answers: internals (MVCC, 
   47. [How do `LISTEN` / `NOTIFY` work and what are their limits?](#47-how-do-listen--notify-work-and-what-are-their-limits)
   48. [Which PostgreSQL extensions matter (pgvector, PostGIS, pg_trgm, TimescaleDB)?](#48-which-postgresql-extensions-matter-pgvector-postgis-pg_trgm-timescaledb)
   49. [How do backups work: `pg_dump` vs `pg_basebackup`, and what is PITR?](#49-how-do-backups-work-pg_dump-vs-pg_basebackup-and-what-is-pitr)
-  50. [What notable features arrived in PostgreSQL 17 and 18?](#50-what-notable-features-arrived-in-postgresql-17-and-18)
+  50. [What notable features arrived in PostgreSQL 17, 18 and 19?](#50-what-notable-features-arrived-in-postgresql-17-18-and-19)
 
 ## Data Types and SQL Features
 
@@ -123,7 +123,7 @@ INSERT INTO orders (qty, price) VALUES (3, 9.99);   -- total = 29.97
 Gotchas that matter in interviews:
 
 - Sequences are **non-transactional**: a rolled-back insert still consumes a value, so ids have gaps. Never rely on gapless ids.
-- Sequences are not replicated by logical replication, so after a failover/switch-over you must `setval` them above the max id.
+- Up to PostgreSQL 18, logical replication does not copy sequence values, so after a switch-over you must `setval` them above the max id. PostgreSQL 19 can publish them (`CREATE PUBLICATION ... FOR ALL SEQUENCES`).
 - Generated columns: `STORED` is computed on write and occupies disk. In **PostgreSQL 18**, `VIRTUAL` (computed at read time, no storage) became the default if you omit the keyword; virtual columns cannot be indexed in 18, so use `STORED` or an expression index when you need that. Generated expressions must be immutable and cannot reference other generated columns or volatile functions.
 - Pre-18 only `STORED` exists.
 
@@ -410,7 +410,7 @@ PostgreSQL uses a **process-per-connection** model. A parent `postmaster` listen
 | `archiver` | Ships completed WAL segments (if archiving is on) |
 | `walsender` / `walreceiver` | Streaming replication on primary / standby |
 | parallel query workers, logical replication workers | Spawned on demand as background workers |
-| I/O workers (PG18, `io_method=worker`) | Execute asynchronous reads for backends |
+| I/O workers (PG18+, `io_method=worker`) | Execute asynchronous reads for backends |
 
 ```sql
 SELECT pid, backend_type, state, wait_event_type, wait_event, left(query, 60) AS query
@@ -424,7 +424,7 @@ Consequences:
 - Each connection costs an OS process plus memory (see the connection pooling question), which is why you pool.
 - Cached data lives in two places: PostgreSQL `shared_buffers` and the OS page cache ("double buffering"), so `effective_cache_size` should reflect both.
 
-> **Follow-up:** Why not threads? Historical design and isolation; a thread-based model is a long-running discussion in the community, not shipped in a stable release as of PostgreSQL 18.
+> **Follow-up:** Why not threads? Historical design and isolation; a thread-based model is a long-running discussion in the community, not shipped in a stable release as of PostgreSQL 19.
 
 [↑ Back to top](#table-of-contents)
 
@@ -616,7 +616,7 @@ SELECT * FROM pgstatindex('orders_pkey'); -- avg_leaf_density, leaf_fragmentatio
 
 Estimation queries from the community are cheaper but approximate; `pgstattuple_approx` is in between.
 
-**Fixes**: tune thresholds, kill idle-in-transaction sessions (`idle_in_transaction_session_timeout`), drop stale slots, `REINDEX CONCURRENTLY` for bloated indexes, `pg_repack` for tables, partition and drop old data instead of mass `DELETE`, avoid update-heavy patterns (queue tables, counters) or give them low `fillfactor` + aggressive autovacuum.
+**Fixes**: tune thresholds, kill idle-in-transaction sessions (`idle_in_transaction_session_timeout`), drop stale slots, `REINDEX CONCURRENTLY` for bloated indexes, `REPACK (CONCURRENTLY)` (PG19+) or the `pg_repack` extension for tables, partition and drop old data instead of mass `DELETE`, avoid update-heavy patterns (queue tables, counters) or give them low `fillfactor` + aggressive autovacuum.
 
 PG17 raised the old 1 GB cap on vacuum's dead-tuple memory, so large `maintenance_work_mem` / `autovacuum_work_mem` now pays off with fewer index-scan passes.
 
@@ -677,7 +677,7 @@ Write path:
 | `max_wal_size` | 1GB | Soft limit that triggers a checkpoint ("requested") |
 | `checkpoint_completion_target` | 0.9 | Spread checkpoint writes over this fraction of the interval |
 | `synchronous_commit` | on | `off` = may lose last ~3x`wal_writer_delay` of commits, but **no corruption** |
-| `wal_level` | replica | `logical` needed for logical replication |
+| `wal_level` | replica | `logical` needed for logical replication up to PG18; in PG19 `replica` is enough, logical decoding is switched on when it is needed |
 | `full_page_writes` | on | First change to a page after a checkpoint logs the whole 8 KB page (torn-page protection) |
 
 ```sql
@@ -1600,9 +1600,9 @@ Pitfalls:
 | Standby is | Read-only | Writable independent DB |
 | Versions | Same major | Cross-version (upgrades!) |
 | DDL | Replicated (it's the same bytes) | **Not replicated**; apply schema changes yourself first |
-| Sequences | Replicated | Not replicated by default |
+| Sequences | Replicated | Not up to PG18; PG19 can publish them |
 | Use for | HA, failover, read replicas, backups | Zero-downtime major upgrades, CDC/ETL, selective sync, multi-region |
-| `wal_level` | `replica` | `logical` |
+| `wal_level` | `replica` | `logical` (PG19: `replica` also works) |
 | Overhead | Low | Higher (decoding), needs replica identity |
 
 ```sql
@@ -1698,7 +1698,7 @@ Pitfalls:
 - With a single sync standby and no quorum, if the standby dies **writes hang** until you remove it from `synchronous_standby_names`. Use quorum (`ANY n`).
 - **Hot standby query conflicts**: a long query on a standby conflicts with WAL replay (vacuum cleanup, locks). Either the query is cancelled (`canceling statement due to conflict with recovery`, controlled by `max_standby_streaming_delay`) or replay is delayed (lag grows). `hot_standby_feedback = on` avoids cancellations but makes the primary's vacuum retain dead tuples (bloat).
 - Lag causes: slow standby disk, long-running replay conflicts, big transactions, `wal_level=logical` decoding, network.
-- Read-after-write: route a user's reads to the primary for N seconds after a write, or capture `pg_current_wal_lsn()` on write and wait until the replica's `pg_last_wal_replay_lsn()` passes it.
+- Read-after-write: route a user's reads to the primary for N seconds after a write, or capture `pg_current_wal_lsn()` on write and wait until the replica's `pg_last_wal_replay_lsn()` passes it. PostgreSQL 19 does the waiting for you: `WAIT FOR LSN '...' WITH (TIMEOUT '500ms')` on the replica before the read.
 - Failover: automated tools (Patroni, repmgr, cloud-managed) promote the most advanced standby; async failover can lose commits, and the old primary must be rewound (`pg_rewind`) before rejoining.
 
 > **Follow-up:** What does `synchronous_commit = on` do when no `synchronous_standby_names` is set? It only waits for the local WAL flush, so it is not synchronous replication.
@@ -1951,11 +1951,11 @@ Operational rules: automate with **pgBackRest** or **WAL-G** (compression, reten
 
 [↑ Back to top](#table-of-contents)
 
-### 50. What notable features arrived in PostgreSQL 17 and 18?
+### 50. What notable features arrived in PostgreSQL 17, 18 and 19?
 
-`🟡 Middle` · `#versions` `#postgres-17` `#postgres-18`
+`🟡 Middle` · `#versions` `#postgres-17` `#postgres-18` `#postgres-19`
 
-PostgreSQL 17 (released 26 Sep 2024) and 18 (released 25 Sep 2025) are the current stable majors in this era (check postgresql.org for newer releases). Highlights per the official release notes:
+In one line each: **17** made vacuum and logical replication cheaper to run, **18** added asynchronous I/O and `uuidv7()`, and **19** (released 19 Nov 2026, the current major) added an online table rewrite with `REPACK (CONCURRENTLY)`. Highlights per the [official release notes](https://www.postgresql.org/docs/release/):
 
 | Version | Feature | Why it matters |
 |---------|---------|----------------|
@@ -1974,11 +1974,23 @@ PostgreSQL 17 (released 26 Sep 2024) and 18 (released 25 Sep 2025) are the curre
 | 18 | `pg_upgrade` keeps planner statistics | Less post-upgrade slowdown |
 | 18 | Data checksums on by default for `initdb`; OAuth authentication; temporal constraints (`WITHOUT OVERLAPS`, `PERIOD`) | Safety and integration |
 | 18 | MD5 password authentication deprecated | Move to SCRAM |
+| 19 | **`REPACK`**, with a `CONCURRENTLY` option | Removes bloat online, without the `pg_repack` extension; replaces `VACUUM FULL` and `CLUSTER` |
+| 19 | `WAIT FOR LSN` | Read-your-writes on a standby without polling |
+| 19 | Logical replication of sequence values; logical decoding can be turned on without a restart | Simpler zero-downtime upgrades |
+| 19 | Parallel autovacuum of indexes (`autovacuum_max_parallel_workers`) | Faster vacuum of big tables with many indexes |
+| 19 | `pg_plan_advice` extension | Steer or pin a query plan |
+| 19 | `INSERT ... ON CONFLICT DO SELECT ... RETURNING`, `IGNORE NULLS` in window functions | "Get or create" in one statement, simpler gap filling |
+| 19 | New defaults: JIT **off**, TOAST compression `lz4`, `max_locks_per_transaction` 128 | Check these when you compare plans after an upgrade |
+| 19 | RADIUS authentication removed, `standard_conforming_strings` always on | Can break old clients and dumps |
 
 ```sql
 -- PG 18
 SHOW io_method;                      -- worker
 SELECT * FROM pg_aios LIMIT 5;       -- in-flight async I/O handles
+
+-- PG 19
+REPACK (CONCURRENTLY, ANALYZE) orders;             -- online rewrite, short exclusive lock at the end
+WAIT FOR LSN '0/306EE20' WITH (TIMEOUT '500ms');   -- on a standby: wait until this write is visible
 ```
 
 Version caveats: AIO in 18 covers reads (sequential scans, bitmap heap scans, vacuum); it is not a rewrite of the whole I/O stack, and `io_uring` requires a Linux build with liburing. Data checksums default applies to newly initialized clusters. Every major upgrade requires `pg_upgrade` or dump/restore; each major version is supported for 5 years.

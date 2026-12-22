@@ -1,6 +1,6 @@
 # Node.js Interview Questions
 
-Questions and answers on Node.js internals, the event loop, concurrency, streams, tooling, security, frameworks and production operations. Version notes are accurate as of October 2026 (Node 24 is Active LTS until 2026-10-20 when it enters Maintenance, Node 26 becomes LTS on 2026-10-28, Node 22 is Maintenance LTS until 2027-04-30).
+Questions and answers on Node.js internals, the event loop, concurrency, streams, tooling, security, frameworks and production operations. Version notes are accurate as of December 2026 (Node 26 is Active LTS, Node 24 and 22 are in Maintenance, and Node 27 is the first release line of the new yearly schedule).
 
 **Levels:** `🟢 Junior` · `🟡 Middle` · `🔴 Senior`
 
@@ -134,20 +134,22 @@ console.log(isMainThread, threadId); // true 0
 
 `🟢 Junior` · `#releases` `#lts`
 
-Run an even-numbered Active or Maintenance LTS release in production. Node releases a new major every six months (April and October); even majors become LTS in October and get about 30 months of support, odd majors are short-lived "Current" releases.
+Run an LTS release in production: **Node 26 (Active LTS)** for new projects, 24 or 22 (Maintenance LTS) only while you plan the upgrade. "Current" is the newest line, where features land first; "LTS" is a line that gets long-term fixes and no breaking changes.
 
-| Release | Status (as of 2026-10-08) |
+| Release | Status (as of 2026-12-22) |
 | --- | --- |
-| 20 | End-of-life (2026-04-30) |
+| 20, 25 | End-of-life |
 | 22 "Jod" | Maintenance LTS, EOL 2027-04-30 |
-| 24 "Krypton" | Active LTS until 2026-10-20, then Maintenance, EOL 2028-04-30 |
-| 26 | Current, enters LTS 2026-10-28, EOL 2029-04-30 |
-| 25 | End-of-life (2026-06-01) |
+| 24 "Krypton" | Maintenance LTS since 2026-10-20, EOL 2028-04-30 |
+| 26 "Lithium" | **Active LTS** since 2026-10-28, EOL 2029-04-30 |
+| 27 | Alpha; 27.0.0 is planned for 2027-04-22, LTS in October 2027 |
 
-- Pin the version (`.nvmrc`, `engines` in `package.json`, Docker tag like `node:24-slim`) so dev, CI and prod match.
+**The release model changes with Node 27.** Until 26 there were two majors a year, and only the even ones became LTS. From 27 on there is [one major a year](https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule), in April, and **every** major becomes LTS in October. Alpha builds from October to March take the place of the odd-numbered releases as the place to test breaking changes early.
+
+- Pin the version (`.nvmrc`, `engines` in `package.json`, Docker tag like `node:26-slim`) so dev, CI and prod match.
 - Check the [official schedule](https://github.com/nodejs/Release) rather than memorising dates; they are the one thing that changes.
 
-> **Follow-up:** Why not run odd versions in prod? They never get LTS and reach EOL after about 6 months.
+> **Follow-up:** "Never run odd versions in production": is that still right? It was right up to 25: odd majors never became LTS and reached end-of-life after about eight months. It stops being true with 27, which is odd and will be an LTS line. The rule that survives is "run a release that is in LTS", not "run an even number".
 
 [↑ Back to top](#table-of-contents)
 

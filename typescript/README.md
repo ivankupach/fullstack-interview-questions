@@ -1847,7 +1847,7 @@ Team-level: agree on conventions (`type` vs `interface`, no enums, naming), shar
 
 `🔴 Senior` · `#typescript-6` `#typescript-7` `#tooling`
 
-TypeScript 6.0 is a **bridge release** that changes defaults and deprecates legacy options; TypeScript 7.0 is the **native port of the compiler written in Go** (Microsoft calls it about 10x faster) and removes what 6.0 deprecated. Facts below come from the official TS 6.0 and 7.0 announcements (verified Oct 2026).
+TypeScript 6.0 is a **bridge release** that changes defaults and deprecates legacy options; TypeScript 7.0 is the **native port of the compiler written in Go** (Microsoft calls it about 10x faster) and removes what 6.0 deprecated. TypeScript 7.1 then brought the **stable programmatic API** that tools were waiting for. Facts below come from the official TS 6.0, 7.0 and [7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/) announcements (verified December 2026).
 
 **TypeScript 6.0 — new defaults**
 
@@ -1870,7 +1870,21 @@ TypeScript 6.0 is a **bridge release** that changes defaults and deprecates lega
 
 - Native Go port: parallel type-checking, new flags `--checkers`, `--builders`, `--singleThreaded`, and a rebuilt `--watch`. The announcement reports 7.7x to 11.9x faster full builds on large real projects (VS Code, Sentry, Playwright and others), with memory use down 6 to 26 percent. Treat these as vendor numbers and benchmark your own repo.
 - Install: `npm install -D typescript`; to run 6 and 7 side by side use `typescript@npm:@typescript/typescript6`. Before the release the preview was the `@typescript/native-preview` package (`tsgo`).
-- **No stable programmatic API in 7.0**; it is promised for 7.1. Tools that import the `typescript` package (typescript-eslint, webpack loaders, Vue/Svelte/Astro/MDX/Angular template tooling) must wait or use TS 6 alongside. Editor support goes through the language server protocol.
+- **No stable programmatic API in 7.0.** Tools that import the `typescript` package (typescript-eslint, webpack loaders, Vue/Svelte/Astro/MDX/Angular template tooling) had to keep using TS 6 alongside it. Editor support goes through the language server protocol.
+
+**TypeScript 7.1**
+
+- **New API, not the old one.** It is split into entry points such as `typescript/sync`, `typescript/async` and `typescript/ast`. `API` and `Program` objects hold resources of the native compiler, so you must dispose of them, ideally with `using`. Every tool had to be ported to it, so check that your linter and framework plugin support 7.1 before you drop TS 6.
+- **Content mappers:** an official extension point, set up in `tsconfig.json`, that lets a package tell TypeScript how to read `.vue`, `.astro` or `.svelte` files.
+- **Import attributes in ambient modules:** `declare module "*" with { type: "css" }` gives a type to an import by its attribute instead of its file extension.
+
+```ts
+import { API } from "typescript/sync";
+
+using api = new API();                    // disposed at the end of the scope
+const { fileNames, options } = api.parseCommandLine(process.argv.slice(2));
+using program = api.createProgram(fileNames, options);
+```
 
 ```jsonc
 // A tsconfig that works on both 6 and 7
@@ -1886,7 +1900,7 @@ TypeScript 6.0 is a **bridge release** that changes defaults and deprecates lega
 }
 ```
 
-Migration: upgrade to 6.0 first, fix deprecation errors (do not rely on `ignoreDeprecations` long term), list `types` explicitly, replace `baseUrl` with relative `paths`, and move off ES5, AMD/UMD/SystemJS and `node10` resolution. Then try 7.0 in CI with `tsc` while keeping TS 6 for tools that need the API.
+Migration: upgrade to 6.0 first, fix deprecation errors (do not rely on `ignoreDeprecations` long term), list `types` explicitly, replace `baseUrl` with relative `paths`, and move off ES5, AMD/UMD/SystemJS and `node10` resolution. Then run 7.x in CI with `tsc`, and keep TS 6 only for the tools that have not moved to the 7.1 API yet.
 
 > **Follow-up:** Does the Go port change the type system? — The announcement describes a structurally faithful port, so type-checking behavior is meant to match; the changes are the defaults and removals above and tooling/API availability.
 
