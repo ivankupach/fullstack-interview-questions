@@ -1,0 +1,9 @@
+flowchart LR
+  C["Tool call<br/>from the model"] --> P{"Permission<br/>rules"}
+  P -->|"denied"| X1["Blocked"]
+  P -->|"allowed"| S{"OS sandbox"}
+  S -->|"outside the workspace<br/>or network"| X2["Blocked"]
+  S -->|"inside"| V["Container / VM<br/>no secrets inside"]
+  V -->|"git push, API call"| R{"Server-side rules<br/>branch protection, IAM"}
+  R -->|"not permitted"| X3["Blocked"]
+  R -->|"permitted"| O["Pull request<br/>→ human review"]

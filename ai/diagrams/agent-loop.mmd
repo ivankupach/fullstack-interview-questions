@@ -1,0 +1,8 @@
+flowchart LR
+  T["Task + instructions"] --> M["Model<br/>decides the next step"]
+  M -->|"tool call"| H["Harness<br/>checks permissions, runs it"]
+  H --> E["Repository, terminal,<br/>tests, tickets"]
+  E -->|"result"| M
+  M -->|"no more tool calls"| C{"Check passes?"}
+  C -->|"no: read the error"| M
+  C -->|"yes"| R["Diff + evidence<br/>for a person to review"]

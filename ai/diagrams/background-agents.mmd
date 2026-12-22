@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph Start["Triggers"]
+    direction LR
+    A1["Chat message"] ~~~ A2["Ticket label"] ~~~ A3["CI failure"] ~~~ A4["Schedule"]
+  end
+  subgraph Box["Isolated sandbox: no production access, narrow token, budget"]
+    direction LR
+    B1["Collect context<br/>(fixed)"] --> B2["Implement<br/>(agent)"] --> B3["Format, lint, push<br/>(fixed)"]
+  end
+  subgraph Check["Feedback"]
+    direction LR
+    C1["CI"] --> C2["Pull request"] --> C3{"Person<br/>reviews"} --> C4["Merge"]
+  end
+  Start --> Box
+  Box --> Check
+  Check -->|"CI fails: 2 retries at most,<br/>then a person takes over"| Box

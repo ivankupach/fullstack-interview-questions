@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph Decide["1 · Decide what to build"]
+    direction LR
+    T["Ticket"] --> X["Explore<br/>read-only"] --> P["Plan"] --> D{"Person:<br/>right plan?"}
+    D -->|"correct it"| P
+  end
+  subgraph Build["2 · Build and prove"]
+    direction LR
+    I["Implement<br/>one small slice"] --> V["Verify<br/>tests, types, run the app"]
+    V -->|"fails"| I
+    V -->|"next slice"| I
+  end
+  subgraph Judge["3 · Judge the result"]
+    direction LR
+    F["Fresh agent<br/>compares diff and plan"] --> S["Author<br/>reads the diff"] --> R["Teammate<br/>reviews the PR"] --> G["Merge"]
+  end
+  Decide -->|"yes"| Build
+  Build -->|"checks are green"| Judge
